@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Syntax check with the bash 3.2 that ships with macOS
+        run: /bin/bash -n clean-your-mac.sh && /bin/bash -n install.sh && /bin/bash -n tests/run.sh
+
+      - name: ShellCheck (errors fail the build)
+        run: |
+          brew install shellcheck
+          shellcheck --severity=error clean-your-mac.sh install.sh tests/run.sh
+
+      - name: ShellCheck (warnings, for information)
+        continue-on-error: true
+        run: shellcheck --severity=warning clean-your-mac.sh install.sh tests/run.sh
+
+      - name: Tests
+        run: /bin/bash tests/run.sh
+
+      - name: Scan this runner (read-only smoke test)
+        run: /bin/bash clean-your-mac.sh scan --no-color --no-docker

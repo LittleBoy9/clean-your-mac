@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>clean-your-mac: free, open-source Mac cleaner for the terminal</title>
+<meta name="description" content="Free up disk space on macOS safely. clean-your-mac scans caches, logs, Xcode DerivedData, Homebrew, npm, Docker and old node_modules, shows sizes and a safety rating, and deletes only what you pick. Free, open source, one bash script.">
+<meta name="keywords" content="mac cleaner, free up disk space mac, macos cleanup, clear cache mac, xcode deriveddata, delete node_modules, docker disk space mac, system data mac, cleanmymac alternative, open source mac cleaner, homebrew cleanup">
+<meta name="author" content="Sounak Das">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://littleboy9.github.io/clean-your-mac/">
+<meta name="theme-color" content="#0b0f14">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="clean-your-mac">
+<meta property="og:title" content="clean-your-mac: free, open-source Mac cleaner for the terminal">
+<meta property="og:description" content="Scan your Mac, see what's eating your disk and how safe it is to delete, then clean only what you pick. Caches, Xcode, Docker, Homebrew, node_modules and more.">
+<meta property="og:url" content="https://littleboy9.github.io/clean-your-mac/">
+<meta property="og:image" content="https://littleboy9.github.io/clean-your-mac/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="clean-your-mac: free, open-source Mac cleaner">
+<meta name="twitter:description" content="See what's eating your Mac's disk. Clean only what you pick.">
+<meta name="twitter:image" content="https://littleboy9.github.io/clean-your-mac/og.png">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧹</text></svg>">
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "clean-your-mac",
+  "description": "Free, open-source command-line tool that frees up disk space on macOS. It scans caches, logs, developer junk and idle project folders, shows sizes and a safety rating, and deletes only what you pick.",
+  "applicationCategory": "UtilitiesApplication",
+  "operatingSystem": "macOS 11 or later",
+  "softwareVersion": "1.0.0",
+  "license": "https://opensource.org/licenses/MIT",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "url": "https://littleboy9.github.io/clean-your-mac/",
+  "downloadUrl": "https://github.com/LittleBoy9/clean-your-mac",
+  "codeRepository": "https://github.com/LittleBoy9/clean-your-mac",
+  "author": { "@type": "Person", "name": "Sounak Das", "url": "https://github.com/LittleBoy9" }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    { "@type": "Question", "name": "How do I free up disk space on my Mac?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Run clean-your-mac in Terminal. It scans caches, logs, the Trash, old Downloads, developer tools and idle projects and lists them by size with a safety rating. Type s to clean everything marked safe, or pick rows by number." } },
+    { "@type": "Question", "name": "What is System Data on a Mac and how do I reduce it?",
+      "acceptedAnswer": { "@type": "Answer", "text": "System Data mostly holds caches, logs, Time Machine local snapshots, Xcode and simulator data, Docker's virtual disk and app support files. clean-your-mac finds the parts that are safe to remove (caches, logs, DerivedData, simulators, local snapshots) and shows Docker and VM disk images separately." } },
+    { "@type": "Question", "name": "Is it safe to delete ~/Library/Caches on a Mac?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Yes. Caches exist to speed things up and apps rebuild them when needed, so no data is lost. Quit the apps you are cleaning first. clean-your-mac leaves out iCloud and other Apple caches that are better left alone." } },
+    { "@type": "Question", "name": "How do I clear Xcode DerivedData and simulator junk?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Run clean-your-mac clean --only xcode_derived,xcode_caches,xcode_simulators. It removes DerivedData, Xcode, SwiftUI preview and Simulator caches, and simulators whose runtime is gone using xcrun simctl delete unavailable." } },
+    { "@type": "Question", "name": "How do I delete old node_modules folders on my Mac?",
+      "acceptedAnswer": { "@type": "Answer", "text": "clean-your-mac finds node_modules, Pods, target, build, .next, .gradle and virtualenv folders in projects you have not touched for 30 or more days, judged by file dates and git activity. Clean them with clean-your-mac clean --only proj_deps,proj_builds." } },
+    { "@type": "Question", "name": "How do I reclaim Docker disk space on a Mac?",
+      "acceptedAnswer": { "@type": "Answer", "text": "clean-your-mac removes Docker build cache, dangling images, stopped containers and unused images with Docker's own prune commands, and offers to start Docker if it is not running. Afterwards use your Docker app's clean up or reset disk option to shrink its virtual disk." } },
+    { "@type": "Question", "name": "Is clean-your-mac free?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Yes. It is free and open source under the MIT license, with no account and no telemetry." } }
+  ]
+}
+</script>
+
+<style>
+  :root {
+    --bg: #0b0f14; --panel: #121821; --line: #1f2834; --text: #e6edf3; --muted: #8b98a7;
+    --green: #3fb950; --yellow: #d29922; --cyan: #39c5cf; --magenta: #c58af9; --accent: #39c5cf;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) {
+      --bg: #f7f8fa; --panel: #ffffff; --line: #e3e7ec; --text: #14181f; --muted: #5b6673;
+      --green: #1a7f37; --yellow: #9a6700; --cyan: #0a7f88; --magenta: #8250df; --accent: #0a7f88;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.6 var(--sans); }
+  a { color: var(--accent); }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 0 16px; }
+  header.hero { padding: 64px 16px 32px; text-align: center; }
+  .logo { font: 700 clamp(8px, 2.5vw, 26px)/1.02 var(--mono); white-space: pre; display: inline-block; text-align: left; margin: 0 0 28px;
+          background: linear-gradient(90deg, #5fffff 0%, #5fafff 22%, #8787ff 42%, #af87ff 58%, #ff87ff 80%, #ff87af 100%);
+          -webkit-background-clip: text; background-clip: text; color: transparent;
+          filter: drop-shadow(0 0 18px rgba(135, 135, 255, .35)); }
+  h1 { font-size: clamp(30px, 5vw, 46px); line-height: 1.15; margin: 0 0 14px; letter-spacing: -0.02em; }
+  .lede { font-size: 19px; color: var(--muted); max-width: 680px; margin: 0 auto 28px; }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) .logo { background-image: linear-gradient(90deg, #0891b2, #4f46e5 45%, #9333ea 70%, #db2777); filter: none; }
+  }
+  .install { display: flex; align-items: center; gap: 8px; max-width: 760px; margin: 0 auto 14px; background: var(--panel);
+             border: 1px solid var(--line); border-radius: 10px; padding: 10px 10px 10px 16px; }
+  .install code { flex: 1; min-width: 0; font: 14px var(--mono); overflow-x: auto; white-space: nowrap; text-align: left; }
+  .install code::before { content: "$ "; color: var(--muted); }
+  button.copy { font: 600 14px var(--sans); border: 0; border-radius: 7px; padding: 8px 14px; cursor: pointer;
+                background: var(--accent); color: #041014; }
+  .sub { font-size: 14px; color: var(--muted); }
+  .cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 22px; }
+  .btn { display: inline-block; padding: 10px 18px; border-radius: 8px; border: 1px solid var(--line); color: var(--text);
+         text-decoration: none; font-weight: 600; background: var(--panel); }
+  .btn.primary { background: var(--text); color: var(--bg); border-color: var(--text); }
+  section { padding: 36px 0; }
+  h2 { font-size: 28px; margin: 0 0 16px; letter-spacing: -0.01em; }
+  h3 { font-size: 19px; margin: 24px 0 6px; }
+  .term { background: #0d1117; color: #e6edf3; border: 1px solid #1f2834; border-radius: 12px; overflow: hidden; }
+  .term .bar { display: flex; gap: 7px; padding: 11px 14px; border-bottom: 1px solid #1f2834; }
+  .term .bar i { width: 12px; height: 12px; border-radius: 50%; background: #30363d; display: block; }
+  .term pre { margin: 0; padding: 16px 18px; font: 13px/1.5 var(--mono); overflow-x: auto; }
+  .g { color: #3fb950; } .y { color: #d29922; } .c { color: #39c5cf; } .m { color: #c58af9; } .d { color: #8b98a7; } .b { font-weight: 700; color: #79c0ff; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; }
+  .card h3 { margin-top: 0; }
+  .card p { margin: 0; color: var(--muted); font-size: 15.5px; }
+  .pill { display: inline-block; font: 600 12px var(--mono); padding: 2px 8px; border-radius: 999px; border: 1px solid currentColor; margin-right: 6px; }
+  .pill.safe { color: var(--green); } .pill.review { color: var(--yellow); } .pill.info { color: var(--magenta); }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  .table-scroll { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+  details { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px; margin-bottom: 10px; }
+  summary { font-weight: 600; cursor: pointer; }
+  details p { color: var(--muted); margin: 10px 0 0; }
+  code { font-family: var(--mono); font-size: .92em; }
+  p code, li code, td code, details code { background: color-mix(in srgb, var(--line) 70%, transparent); padding: 1px 5px; border-radius: 5px; }
+  footer { padding: 40px 0 56px; color: var(--muted); font-size: 14px; text-align: center; border-top: 1px solid var(--line); margin-top: 24px; }
+  @media (max-width: 560px) { .term pre { font-size: 11px; } body { font-size: 16px; } }
+</style>
+</head>
+<body>
+
+<header class="hero wrap">
+  <div class="logo" aria-hidden="true">█▀▀ █   █▀▀ ▄▀█ █▄ █ ▄▄ █▄█ █▀█ █ █ █▀█ ▄▄ █▀▄▀█ ▄▀█ █▀▀
+█▄▄ █▄▄ ██▄ █▀█ █ ▀█     █  █▄█ █▄█ █▀▄    █ ▀ █ █▀█ █▄▄</div>
+  <h1>Free up disk space on your Mac, safely</h1>
+  <p class="lede"><strong>clean-your-mac</strong> is a free, open-source Mac cleaner for the terminal. It scans caches, logs, Xcode, Homebrew, npm, Docker and old <code>node_modules</code>, shows how big each one is and how safe it is to delete, and removes only what you pick.</p>
+  <div class="install">
+    <code id="cmd">curl -fsSL https://raw.githubusercontent.com/LittleBoy9/clean-your-mac/main/install.sh | bash</code>
+    <button class="copy" type="button" data-copy="cmd">Copy</button>
+  </div>
+  <p class="sub">Then run <code>clean-your-mac</code>. macOS 11+ · Apple silicon &amp; Intel · no dependencies · MIT license</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/LittleBoy9/clean-your-mac">View on GitHub</a>
+    <a class="btn" href="https://github.com/LittleBoy9/clean-your-mac/releases">Releases</a>
+    <a class="btn" href="#faq">FAQ</a>
+  </div>
+</header>
+
+<main class="wrap">
+  <section aria-label="Example output">
+    <div class="term">
+      <div class="bar"><i></i><i></i><i></i></div>
+<pre>  Disk: <span class="b">41.3 GB free</span> of 494.4 GB
+
+  <span class="b">Developer tools</span>
+    <span class="b">5</span>  Xcode DerivedData (14)                    18.2 GB   <span class="g">● safe</span>
+    <span class="b">6</span>  Old iOS DeviceSupport (5)                 11.6 GB   <span class="y">▲ review</span>
+    <span class="b">7</span>  Homebrew downloads &amp; old versions (23)     3.1 GB   <span class="g">● safe</span>
+
+  <span class="b">Docker</span>
+   <span class="b">10</span>  Docker build cache &amp; dangling images (9)   7.4 GB   <span class="g">● safe</span>
+
+  <span class="b">Your projects (idle for 30+ days)</span>
+   <span class="b">12</span>  node_modules &amp; Pods in idle projects (17)  9.8 GB   <span class="y">▲ review</span>
+
+  <span class="m">Worth a look (never deleted automatically)</span>
+  <span class="m">•</span> <span class="b">Docker &amp; VM disk images</span>  <span class="d">— 64.0 GB</span>
+
+  <span class="g">Safe to clean:</span> <span class="b">43.1 GB</span>     <span class="y">Needs your review:</span> <span class="b">31.7 GB</span>
+
+  <span class="b">What should I clean?</span>
+  <span class="g">s</span> all safe   <span class="b">a</span> everything   <span class="b">1 3 5-7</span> pick   <span class="b">i 4</span> details   <span class="b">q</span> quit
+  <span class="c">›</span> </pre>
+    </div>
+  </section>
+
+  <section>
+    <h2>Why clean-your-mac</h2>
+    <div class="grid">
+      <div class="card"><h3>Scans before it deletes</h3><p>You see every place your disk space went, with sizes, before anything is touched. Cleaning needs your pick and a confirmation.</p></div>
+      <div class="card"><h3>Tells you what's safe</h3><p><span class="pill safe">safe</span> rebuilds itself, <span class="pill review">review</span> is your call, <span class="pill info">info</span> is never deleted, just explained.</p></div>
+      <div class="card"><h3>Built for developers</h3><p>Xcode DerivedData, simulators, DeviceSupport, Homebrew, npm, pnpm, Yarn, Bun, pip, Gradle, Cargo, Go, CocoaPods, Docker and idle <code>node_modules</code>.</p></div>
+      <div class="card"><h3>Uses the right tools</h3><p><code>brew cleanup</code>, <code>docker … prune</code>, <code>xcrun simctl delete unavailable</code>, <code>pnpm store prune</code> instead of deleting their folders behind their back.</p></div>
+      <div class="card"><h3>Guarded and logged</h3><p>Every path is checked by a safety guard that refuses iCloud, Mail, Photos, Messages and keychains. Downloads go to the Trash. Every deletion is logged.</p></div>
+      <div class="card"><h3>One file, fully open</h3><p>A single bash script that runs on the bash that ships with macOS. Free, MIT licensed, no account, no telemetry.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>What it cleans</h2>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Area</th><th>What clean-your-mac looks at</th></tr></thead>
+        <tbody>
+          <tr><td>System &amp; apps</td><td>App caches, Electron/Chromium app caches (Slack, Discord, VS Code, Figma…), browser caches, logs and crash reports, old iOS firmware, Trash, installers and old files in Downloads, system caches, Time Machine local snapshots</td></tr>
+          <tr><td>Xcode</td><td>DerivedData, Xcode/SwiftUI preview/Simulator/SwiftPM caches, unavailable simulators, old iOS DeviceSupport, Archives</td></tr>
+          <tr><td>Package managers</td><td>Homebrew, npm/npx, Yarn, pnpm, Bun, pip/Poetry/Pipenv/uv, Conda, CocoaPods, Gradle, Android Studio, Maven, Cargo, Go, Dart/Flutter</td></tr>
+          <tr><td>Docker</td><td>Build cache, dangling images, stopped containers, unused images. Offers to start Docker Desktop, OrbStack or Colima for the scan.</td></tr>
+          <tr><td>Your projects</td><td><code>node_modules</code>, <code>Pods</code>, <code>target</code>, <code>build</code>, <code>.next</code>, <code>.gradle</code>, <code>.dart_tool</code>, virtualenvs, in projects idle for 30+ days</td></tr>
+          <tr><td>Worth a look</td><td>Files over 1 GB, apps not opened in 6 months, Docker/VM disk images, extra Node/Rust/Python/Xcode versions, emulators, local AI models, iPhone backups</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>Use it</h2>
+    <div class="term">
+      <div class="bar"><i></i><i></i><i></i></div>
+<pre><span class="d"># scan, see the report, pick what to clean</span>
+clean-your-mac
+
+<span class="d"># report only, never deletes</span>
+clean-your-mac scan
+
+<span class="d"># clean everything marked safe, but show it first</span>
+clean-your-mac clean --safe --dry-run
+
+<span class="d"># clean specific things without asking</span>
+clean-your-mac clean --only xcode_derived,npm,gradle --yes
+
+<span class="d"># clean safe developer caches every Monday</span>
+clean-your-mac schedule weekly</pre>
+    </div>
+  </section>
+
+  <section id="faq">
+    <h2>FAQ</h2>
+    <details open><summary>How do I free up disk space on my Mac?</summary>
+      <p>Run <code>clean-your-mac</code> in Terminal. It scans caches, logs, the Trash, old Downloads, developer tools and idle projects and lists them by size with a safety rating. Type <code>s</code> to clean everything marked safe, or pick rows by number.</p></details>
+    <details><summary>What is "System Data" on a Mac and how do I reduce it?</summary>
+      <p>System Data mostly holds caches, logs, Time Machine local snapshots, Xcode and simulator data, Docker's virtual disk and app support files. clean-your-mac finds the parts that are safe to remove (caches, logs, DerivedData, simulators, local snapshots) and shows Docker and VM disk images separately.</p></details>
+    <details><summary>Is it safe to delete ~/Library/Caches on a Mac?</summary>
+      <p>Yes. Caches exist to speed things up and apps rebuild them when needed, so no data is lost. Quit the apps you're cleaning first. clean-your-mac leaves out iCloud and other Apple caches that are better left alone.</p></details>
+    <details><summary>How do I clear Xcode DerivedData and simulator junk?</summary>
+      <p>Run <code>clean-your-mac clean --only xcode_derived,xcode_caches,xcode_simulators</code>. It removes DerivedData, Xcode, SwiftUI preview and Simulator caches, and simulators whose runtime is gone using <code>xcrun simctl delete unavailable</code>.</p></details>
+    <details><summary>How do I delete old node_modules folders on my Mac?</summary>
+      <p>clean-your-mac finds <code>node_modules</code>, <code>Pods</code>, <code>target</code>, <code>build</code>, <code>.next</code>, <code>.gradle</code> and virtualenv folders in projects you haven't touched for 30+ days, judged by file dates and git activity. Clean them with <code>clean-your-mac clean --only proj_deps,proj_builds</code>.</p></details>
+    <details><summary>How do I reclaim Docker disk space on a Mac?</summary>
+      <p>clean-your-mac removes Docker build cache, dangling images, stopped containers and unused images with Docker's own prune commands, and offers to start Docker if it isn't running. Afterwards use your Docker app's "clean up" or "reset disk" option to shrink its virtual disk.</p></details>
+    <details><summary>Is clean-your-mac free?</summary>
+      <p>Yes. It's free and open source under the MIT license, with no account and no telemetry.</p></details>
+  </section>
+</main>
+
+<footer class="wrap">
+  <p><a href="https://github.com/LittleBoy9/clean-your-mac">clean-your-mac on GitHub</a> · MIT License · Made by <a href="https://github.com/LittleBoy9">Sounak Das</a></p>
+</footer>
+
+<script>
+  document.querySelectorAll('button.copy').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var text = document.getElementById(b.dataset.copy).textContent;
+      (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () {
+        b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy'; }, 1600);
+      }).catch(function () { b.textContent = 'Select & copy'; });
+    });
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://littleboy9.github.io/clean-your-mac/sitemap.xml
