@@ -12,7 +12,7 @@
 #   MIT License.
 #
 
-VERSION="1.0.1"
+VERSION="1.0.2"
 REPO="LittleBoy9/clean-your-mac"
 RAW_URL="https://raw.githubusercontent.com/$REPO/main/clean-your-mac.sh"
 
@@ -1656,8 +1656,22 @@ cmd_update() {
   fi
   newv=$(sed -n 's/^VERSION="\(.*\)"/\1/p' "$tmp" | head -1)
   if [ "$newv" = "$VERSION" ]; then rm -f "$tmp"; say "  ${GRN}✓${R} You already have the latest version ($VERSION)."; return 0; fi
-  if [ -w "$self" ]; then cat "$tmp" >"$self"
-  else sudo sh -c 'cat "$1" > "$2"' _ "$tmp" "$self" || { rm -f "$tmp"; die "Couldn't write $self."; }
+  # Replace the real file, not a symlink pointing at it.
+  local link
+  while [ -L "$self" ]; do
+    link=$(readlink "$self")
+    case $link in /*) self=$link ;; *) self="$(dirname "$self")/$link" ;; esac
+  done
+  # Write the new version next to the old one and rename it into place. bash
+  # reads a running script as it goes, so overwriting it in place would make
+  # this process read the new file from the middle.
+  local dir new
+  dir=$(dirname "$self"); new="$dir/.clean-your-mac.new.$$"
+  if [ -w "$dir" ]; then
+    cp "$tmp" "$new" && chmod 755 "$new" && mv -f "$new" "$self" || { rm -f "$tmp" "$new"; die "Couldn't write $self."; }
+  else
+    sudo sh -c 'cp "$1" "$2" && chmod 755 "$2" && mv -f "$2" "$3"' _ "$tmp" "$new" "$self" \
+      || { rm -f "$tmp"; sudo rm -f "$new"; die "Couldn't write $self."; }
   fi
   rm -f "$tmp"
   say "  ${GRN}✓${R} Updated $VERSION → $newv"
