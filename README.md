@@ -16,6 +16,8 @@ One bash script · no dependencies · free and open source · macOS only
 
 [Website](https://littleboy9.github.io/clean-your-mac/) · [Install](#install) · [What it cleans](#what-it-looks-at) · [FAQ](#faq)
 
+<img src="docs/demo.gif" alt="clean-your-mac demo: the scan lists caches, Xcode DerivedData, npm, Gradle and idle node_modules with sizes and safety ratings, then cleans everything marked safe and frees 16.1 GB" width="760">
+
 </div>
 
 ---

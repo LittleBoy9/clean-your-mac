@@ -88,6 +88,19 @@ die()  { printf '  %s✗%s %s\n' "$RED" "$R" "$*" >&2; exit 1; }
 
 hr() { [ "$QUIET" = 1 ] || printf '  %s%s%s\n' "$D" "──────────────────────────────────────────────────────────────────────────" "$R"; }
 
+# Print text word-wrapped to the terminal width (at most 100 columns), indented.
+wrap() {  # <indent> <style> <text>
+  local cols=100 pad line
+  if [ -t 1 ]; then cols=$(stty size </dev/tty 2>/dev/null); cols=${cols##* }; fi
+  case $cols in ""|*[!0-9]*) cols=100 ;; esac
+  [ "$cols" -gt 100 ] && cols=100
+  [ "$cols" -lt 50 ] && cols=50
+  pad=$(printf "%*s" "$1" "")
+  printf "%s\n" "$3" | fold -s -w $((cols - $1 - 1)) | while IFS= read -r line; do
+    printf "%s%s%s%s\n" "$pad" "$2" "${line% }" "$R"
+  done
+}
+
 # kilobytes → "1.2 GB" (decimal units, like Finder)
 hsize() {
   awk -v k="${1:-0}" 'BEGIN { b = k * 1024
@@ -1173,7 +1186,7 @@ render_report() {
       [ "$cnt" -gt 1 ] && ! has_flag "$id" nosize && name="$name ($cnt)"
       printf '  %s%3d%s  %-44.44s %*s   %s\n' "$B" "$n" "$R" "$name" "$(size_w "$id")" "$(size_text "$id" "$total" "$cnt")" "$(level_badge "$id")"
       if [ "${CAT_LEVEL[$i]}" = review ]; then
-        printf '       %s%s%s\n' "$D" "${CAT_DESC[$i]}" "$R"
+        wrap 7 "$D" "${CAT_DESC[$i]}"
         REVIEW_KB=$((REVIEW_KB + total))
       else
         SAFE_KB=$((SAFE_KB + total))
@@ -1192,7 +1205,7 @@ EOF
     if [ $shown = 0 ]; then printf '\n  %s%s%s\n' "$B$MAG" "$(group_title info)" "$R"; shown=1; fi
     printf '  %s•%s %s%s%s  %s— %s%s\n' "$MAG" "$R" "$B" "${CAT_NAME[$i]}" "$R" "$D" "$(hsize "$(cat_total "$id")")" "$R"
     print_items "$id" 3 6
-    printf '      %s%s%s\n' "$D" "${CAT_DESC[$i]}" "$R"
+    wrap 6 "$D" "${CAT_DESC[$i]}"
   done
 
   # Notes
@@ -1220,7 +1233,7 @@ inspect_category() {  # <id> [limit]
   local i=$CI cnt total
   cnt=$(cat_count "$id"); total=$(cat_total "$id")
   printf '\n  %s%s%s  %s(%s)%s  %s\n' "$B" "${CAT_NAME[$i]}" "$R" "$D" "$id" "$R" "$(level_badge "$id")"
-  printf '  %s\n' "${CAT_DESC[$i]}"
+  wrap 2 "" "${CAT_DESC[$i]}"
   printf '  %s%s%s\n\n' "$CYN" "$(action_text "$id")" "$R"
   if [ "$cnt" -eq 0 ]; then
     printf '  %sNothing found.%s\n' "$D" "$R"
@@ -1403,12 +1416,20 @@ confirm_and_clean() {  # uses CHOSEN
     printf '  %s✓ Done in %ss.%s Freed %s%s%s' "$GRN$B" $((SECONDS - start)) "$R" "$B" "$(hsize $TOTAL_FREED)" "$R"
     [ "$TOTAL_MOVED" -gt 0 ] && printf ', moved %s%s%s to the Trash' "$B" "$(hsize $TOTAL_MOVED)" "$R"
     printf '.\n'
-    [ -n "$free_before" ] && [ -n "$free_after" ] && \
-      printf '  Free space: %s → %s%s%s\n' "$(hsize "$free_before")" "$B" "$(hsize "$free_after")" "$R"
-    [ "$TOTAL_MOVED" -gt 0 ] && printf '  %sEmpty the Trash when you are sure, to get that space back too.%s\n' "$D" "$R"
-    if case $(tmutil listlocalsnapshots / 2>/dev/null) in *TimeMachine*) true ;; *) false ;; esac; then
-      printf '  %smacOS may hold deleted space in local Time Machine snapshots for a while; it is released automatically.%s\n' "$D" "$R"
+    if [ -n "$free_before" ] && [ -n "$free_after" ]; then
+      if [ $((free_after - free_before)) -ge $((TOTAL_FREED / 2)) ]; then
+        printf '  Free space: %s → %s%s%s\n' "$(hsize "$free_before")" "$B" "$(hsize "$free_after")" "$R"
+      else
+        # APFS often reports freed space late (local snapshots, purgeable space, cloned files),
+        # so "57 GB → 57 GB" would look wrong. Say what's going on instead.
+        printf '  Free space now: %s%s%s  %s(macOS can take a while to show space freed by deletes)%s\n' \
+          "$B" "$(hsize "$free_after")" "$R" "$D" "$R"
+        if case $(tmutil listlocalsnapshots / 2>/dev/null) in *TimeMachine*) true ;; *) false ;; esac; then
+          printf '  %sLocal Time Machine snapshots are holding some of it; macOS releases them automatically.%s\n' "$D" "$R"
+        fi
+      fi
     fi
+    [ "$TOTAL_MOVED" -gt 0 ] && printf '  %sEmpty the Trash when you are sure, to get that space back too.%s\n' "$D" "$R"
     printf '  %sLog: %s%s\n' "$D" "$(tilde "$LOG_FILE")" "$R"
   fi
   hr
