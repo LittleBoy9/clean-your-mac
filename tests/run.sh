@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2034,SC2088  # vars are read by the sourced script or inside check strings; the ignore file holds a literal ~
 #
 # Test suite for clean-your-mac. Runs on macOS bash 3.2.
 #   bash tests/run.sh
@@ -8,8 +9,6 @@
 # what was removed and what was left alone. Your real files are never touched.
 
 set -u
-# shellcheck disable=SC2034  # some variables are read by the sourced script or inside check strings
-# shellcheck disable=SC2088  # the ignore file deliberately contains a literal ~
 HERE=$(cd "$(dirname "$0")" && pwd)
 SCRIPT="$HERE/../clean-your-mac.sh"
 PASS=0
