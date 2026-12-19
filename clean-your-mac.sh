@@ -12,7 +12,7 @@
 #   MIT License.
 #
 
-VERSION="1.0.0"
+VERSION="1.0.1"
 REPO="LittleBoy9/clean-your-mac"
 RAW_URL="https://raw.githubusercontent.com/$REPO/main/clean-your-mac.sh"
 
