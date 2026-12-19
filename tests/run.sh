@@ -8,6 +8,8 @@
 # what was removed and what was left alone. Your real files are never touched.
 
 set -u
+# shellcheck disable=SC2034  # some variables are read by the sourced script or inside check strings
+# shellcheck disable=SC2088  # the ignore file deliberately contains a literal ~
 HERE=$(cd "$(dirname "$0")" && pwd)
 SCRIPT="$HERE/../clean-your-mac.sh"
 PASS=0

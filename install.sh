@@ -22,7 +22,8 @@ trap 'rm -f "$tmp"' EXIT
 
 echo "Downloading clean-your-mac…"
 curl -fsSL "$URL" -o "$tmp"
-if ! head -1 "$tmp" | grep -q '^#!/usr/bin/env bash' || ! grep -q '^VERSION=' "$tmp"; then
+IFS= read -r first <"$tmp" || first=""
+if [ "$first" != "#!/usr/bin/env bash" ] || ! grep -q '^VERSION=' "$tmp"; then
   echo "The download doesn't look right. Nothing was installed." >&2
   exit 1
 fi

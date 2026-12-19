@@ -109,6 +109,7 @@ to_kb() {
     printf "%d", (n + 0) * m / 1024 }'
 }
 
+# shellcheck disable=SC2088  # prints a literal ~ for display
 tilde() {
   case $1 in
     "$HOME") printf '~' ;;
@@ -966,6 +967,7 @@ apply_ignore() {
   local pats=() l kb path label p keep
   while IFS= read -r l || [ -n "$l" ]; do
     l=$(printf '%s' "$l" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
+    # shellcheck disable=SC2088  # matching a literal ~ the user typed
     case $l in ""|\#*) continue ;; '~/'*) l="$HOME/${l#\~/}" ;; esac
     pats+=("$l")
   done <"$IGNORE_FILE"
@@ -1404,7 +1406,7 @@ confirm_and_clean() {  # uses CHOSEN
     [ -n "$free_before" ] && [ -n "$free_after" ] && \
       printf '  Free space: %s → %s%s%s\n' "$(hsize "$free_before")" "$B" "$(hsize "$free_after")" "$R"
     [ "$TOTAL_MOVED" -gt 0 ] && printf '  %sEmpty the Trash when you are sure, to get that space back too.%s\n' "$D" "$R"
-    if tmutil listlocalsnapshots / 2>/dev/null | grep -q TimeMachine; then
+    if case $(tmutil listlocalsnapshots / 2>/dev/null) in *TimeMachine*) true ;; *) false ;; esac; then
       printf '  %smacOS may hold deleted space in local Time Machine snapshots for a while; it is released automatically.%s\n' "$D" "$R"
     fi
     printf '  %sLog: %s%s\n' "$D" "$(tilde "$LOG_FILE")" "$R"
@@ -1432,9 +1434,9 @@ select_ids() {  # select_ids scan|clean → ids, one per line
 }
 
 validate_ids() {
-  local list=$1 id
+  local csv=$1 id
   local IFS=,
-  for id in $list; do
+  for id in $csv; do
     [ -z "$id" ] && continue
     find_cat "$id" || die "Unknown category '$id'. Run 'clean-your-mac list' to see them all."
   done
@@ -1626,7 +1628,9 @@ cmd_update() {
   tmp=$(mktemp "${TMPDIR:-/tmp}/clean-your-mac.XXXXXX") || die "Couldn't create a temp file."
   say "  Checking for updates…"
   if ! curl -fsSL "$RAW_URL" -o "$tmp"; then rm -f "$tmp"; die "Download failed."; fi
-  if ! head -1 "$tmp" | grep -q '^#!/usr/bin/env bash' || ! grep -q '^VERSION=' "$tmp"; then
+  local first=""
+  IFS= read -r first <"$tmp"
+  if [ "$first" != "#!/usr/bin/env bash" ] || ! grep -q '^VERSION=' "$tmp"; then
     rm -f "$tmp"; die "The download doesn't look like clean-your-mac. Not updating."
   fi
   newv=$(sed -n 's/^VERSION="\(.*\)"/\1/p' "$tmp" | head -1)
@@ -1765,6 +1769,7 @@ main() {
   local r
   while IFS= read -r r; do
     r=$(printf '%s' "$r" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
+    # shellcheck disable=SC2088  # matching a literal ~ the user typed
     case $r in '~') r=$HOME ;; '~/'*) r="$HOME/${r#\~/}" ;; esac
     [ "$r" != / ] && r=${r%/}
     [ -n "$r" ] || continue
